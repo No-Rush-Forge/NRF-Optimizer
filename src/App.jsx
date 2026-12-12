@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { FileImage, Store, Sun, Moon } from "lucide-react";
-import ImageConverter from "./ImageConverter";
+import ImageConverter from "./imageConverter";
 import CartGalaxyTab from "./CartGalaxyTab";
 import "./App.css";
 
