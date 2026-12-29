@@ -1,17 +1,5 @@
 import heic2any from "heic2any";
 
-export const SUPPORTED_INPUT_MIMES = [
-  "image/png",
-  "image/jpeg",
-  "image/webp",
-  "image/svg+xml",
-  "image/bmp",
-  "image/gif",
-  "image/avif",
-  "image/heic",
-  "image/heif",
-];
-
 export const OUTPUT_FORMATS = [
   { label: "WEBP (Recommended)", mime: "image/webp", ext: "webp" },
   { label: "AVIF (Next-Gen Compression)", mime: "image/avif", ext: "avif" },
@@ -40,7 +28,7 @@ export const SIZE_LIMIT_PRESETS = [
 /**
  * Normalizes input files (including polyfilling HEIC/HEIF via heic2any).
  */
-export async function normalizeImageSource(file) {
+async function normalizeImageSource(file) {
   const isHeic =
     file.type === "image/heic" ||
     file.type === "image/heif" ||
@@ -61,7 +49,7 @@ export async function normalizeImageSource(file) {
 /**
  * Calculates target bounding dimensions while preserving aspect ratio (never upscales).
  */
-export function calculateAspectRatioFit(
+function calculateAspectRatioFit(
   srcWidth,
   srcHeight,
   maxWidth,
@@ -83,7 +71,7 @@ export function calculateAspectRatioFit(
 /**
  * Loads a Blob or File into an HTMLImageElement safely.
  */
-export function loadImageElement(blob) {
+function loadImageElement(blob) {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(blob);
     const img = new Image();
@@ -257,56 +245,6 @@ export async function convertAndOptimizeImage(file, options = {}) {
       finalWidth = customWidth || img.naturalWidth;
       finalHeight = customHeight || img.naturalHeight;
     }
-  } else if (
-    maxFileSizeBytes &&
-    outputMime === "image/png" &&
-    outputBlob.size > maxFileSizeBytes
-  ) {
-    // PNG has no quality parameter in Canvas; gently quantize color levels to shrink zlib output
-    const sourceImageData = ctx.getImageData(0, 0, finalWidth, finalHeight);
-    let bestBlob = outputBlob;
-    for (const step of [8, 16, 24, 32, 48]) {
-      writeQuantizedImageData(ctx, sourceImageData, step);
-      const candidate = await encodeCanvas(canvas, useOffscreen, outputMime, undefined);
-      if (candidate.size < bestBlob.size) {
-        bestBlob = candidate;
-      }
-      if (candidate.size <= maxFileSizeBytes) {
-        bestBlob = candidate;
-        break;
-      }
-    }
-    outputBlob = bestBlob;
-
-    // If still over limit and dimensions aren't locked, proportionally downscale
-    if (
-      outputBlob.size > maxFileSizeBytes &&
-      !customWidth &&
-      !customHeight &&
-      fitMode === "default"
-    ) {
-      let attempts = 0;
-      while (outputBlob.size > maxFileSizeBytes && attempts < 3 && finalWidth > 160 && finalHeight > 160) {
-        const scaleFactor = Math.min(
-          0.85,
-          Math.sqrt(maxFileSizeBytes / outputBlob.size) * 0.9,
-        );
-        finalWidth = Math.max(160, Math.round(finalWidth * scaleFactor));
-        finalHeight = Math.max(160, Math.round(finalHeight * scaleFactor));
-        canvas.width = finalWidth;
-        canvas.height = finalHeight;
-        drawImageToCanvas(ctx, img, finalWidth, finalHeight, {
-          fitMode,
-          focalX,
-          focalY,
-          zoom,
-          outputMime,
-          padBackground,
-        });
-        outputBlob = await encodeCanvas(canvas, useOffscreen, outputMime, undefined);
-        attempts++;
-      }
-    }
   } else if (maxWidth || maxHeight) {
     const fit = calculateAspectRatioFit(
       img.naturalWidth,
@@ -360,7 +298,7 @@ export async function convertAndOptimizeImage(file, options = {}) {
     finalHeight === img.naturalHeight &&
     fitMode === "default";
 
-  // 1. Enforce maxFileSizeBytes (e.g. < 1 MB, < 2 MB, < 5 MB) using binary search on quality
+  // 1. Enforce maxFileSizeBytes (e.g. < 1 MB, < 2 MB, < 5 MB)
   if (maxFileSizeBytes && isLossy && outputBlob.size > maxFileSizeBytes) {
     let low = 0.2;
     let high = usedQuality;
@@ -500,56 +438,6 @@ export async function convertAndOptimizeImage(file, options = {}) {
         usedQuality = Math.round(bestQ * 100) / 100;
       }
     }
-  } else if (
-    maxFileSizeBytes &&
-    outputMime === "image/png" &&
-    outputBlob.size > maxFileSizeBytes
-  ) {
-    // PNG has no quality parameter in Canvas; gently quantize color levels to shrink zlib output
-    const sourceImageData = ctx.getImageData(0, 0, finalWidth, finalHeight);
-    let bestBlob = outputBlob;
-    for (const step of [8, 16, 24, 32, 48]) {
-      writeQuantizedImageData(ctx, sourceImageData, step);
-      const candidate = await encodeCanvas(canvas, useOffscreen, outputMime, undefined);
-      if (candidate.size < bestBlob.size) {
-        bestBlob = candidate;
-      }
-      if (candidate.size <= maxFileSizeBytes) {
-        bestBlob = candidate;
-        break;
-      }
-    }
-    outputBlob = bestBlob;
-
-    // If still over limit and dimensions aren't locked, proportionally downscale
-    if (
-      outputBlob.size > maxFileSizeBytes &&
-      !customWidth &&
-      !customHeight &&
-      fitMode === "default"
-    ) {
-      let attempts = 0;
-      while (outputBlob.size > maxFileSizeBytes && attempts < 3 && finalWidth > 160 && finalHeight > 160) {
-        const scaleFactor = Math.min(
-          0.85,
-          Math.sqrt(maxFileSizeBytes / outputBlob.size) * 0.9,
-        );
-        finalWidth = Math.max(160, Math.round(finalWidth * scaleFactor));
-        finalHeight = Math.max(160, Math.round(finalHeight * scaleFactor));
-        canvas.width = finalWidth;
-        canvas.height = finalHeight;
-        drawImageToCanvas(ctx, img, finalWidth, finalHeight, {
-          fitMode,
-          focalX,
-          focalY,
-          zoom,
-          outputMime,
-          padBackground,
-        });
-        outputBlob = await encodeCanvas(canvas, useOffscreen, outputMime, undefined);
-        attempts++;
-      }
-    }
   }
 
   // Clean up canvas dimensions to free GPU memory
@@ -566,6 +454,30 @@ export async function convertAndOptimizeImage(file, options = {}) {
     usedQuality,
     keptOriginal,
   };
+}
+
+export function resolveMaxFileSizeBytes(sizeLimitPreset, customLimitMb) {
+  if (sizeLimitPreset === "none") return null;
+  if (sizeLimitPreset === "custom") {
+    const mb = parseFloat(customLimitMb);
+    return Number.isFinite(mb) && mb > 0 ? Math.floor(mb * 1024 * 1024) : null;
+  }
+  const preset = SIZE_LIMIT_PRESETS.find((p) => p.value === sizeLimitPreset);
+  return preset?.bytes || null;
+}
+
+export function isValidImageFile(file) {
+  const lower = file.name.toLowerCase();
+  return (
+    file.type.startsWith("image/") ||
+    lower.endsWith(".heic") ||
+    lower.endsWith(".heif")
+  );
+}
+
+export function revokeItemUrls(item) {
+  if (item?.previewUrl) URL.revokeObjectURL(item.previewUrl);
+  if (item?.convertedUrl) URL.revokeObjectURL(item.convertedUrl);
 }
 
 export function formatBytes(bytes, decimals = 1) {

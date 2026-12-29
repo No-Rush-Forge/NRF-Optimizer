@@ -26,6 +26,9 @@ import {
   SIZE_LIMIT_PRESETS,
   convertAndOptimizeImage,
   formatBytes,
+  isValidImageFile,
+  resolveMaxFileSizeBytes,
+  revokeItemUrls,
 } from "./imageProcessor";
 import CustomSelect from "./CustomSelect";
 
@@ -84,17 +87,7 @@ export default function CartGalaxyTab() {
   const [sizeLimitPreset, setSizeLimitPreset] = useState("2");
   const [customLimitMb, setCustomLimitMb] = useState("2");
 
-  const getMaxFileSizeBytes = () => {
-    if (sizeLimitPreset === "none") return null;
-    if (sizeLimitPreset === "custom") {
-      const mb = parseFloat(customLimitMb);
-      return Number.isFinite(mb) && mb > 0 ? Math.floor(mb * 1024 * 1024) : null;
-    }
-    const preset = SIZE_LIMIT_PRESETS.find((p) => p.value === sizeLimitPreset);
-    return preset?.bytes || null;
-  };
-
-  const activeLimitBytes = getMaxFileSizeBytes();
+  const activeLimitBytes = resolveMaxFileSizeBytes(sizeLimitPreset, customLimitMb);
 
   const [queue, setQueue] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
@@ -111,10 +104,7 @@ export default function CartGalaxyTab() {
 
   useEffect(() => {
     return () => {
-      queueRef.current.forEach((item) => {
-        if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
-        if (item.convertedUrl) URL.revokeObjectURL(item.convertedUrl);
-      });
+      queueRef.current.forEach(revokeItemUrls);
     };
   }, []);
 
@@ -133,12 +123,7 @@ export default function CartGalaxyTab() {
   };
 
   const addFilesToQueue = useCallback((files) => {
-    const validFiles = Array.from(files).filter(
-      (file) =>
-        file.type.startsWith("image/") ||
-        file.name.toLowerCase().endsWith(".heic") ||
-        file.name.toLowerCase().endsWith(".heif"),
-    );
+    const validFiles = Array.from(files).filter(isValidImageFile);
 
     const newItems = validFiles.map((file) => ({
       id: `cg-${file.name}-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
@@ -158,10 +143,7 @@ export default function CartGalaxyTab() {
       errorMessage: null,
     }));
 
-    setQueue((prev) => {
-      const updated = [...prev, ...newItems];
-      return updated;
-    });
+    setQueue((prev) => [...prev, ...newItems]);
 
     if (newItems.length > 0) {
       setSelectedId((prev) => prev || newItems[0].id);
@@ -189,7 +171,7 @@ export default function CartGalaxyTab() {
     );
 
     try {
-      const limitBytes = getMaxFileSizeBytes();
+      const limitBytes = activeLimitBytes;
       const result = await convertAndOptimizeImage(targetItem.file, {
         outputMime,
         quality: parseFloat(quality),
@@ -284,8 +266,7 @@ export default function CartGalaxyTab() {
   const removeItem = (id) => {
     setQueue((prev) => {
       const target = prev.find((i) => i.id === id);
-      if (target?.previewUrl) URL.revokeObjectURL(target.previewUrl);
-      if (target?.convertedUrl) URL.revokeObjectURL(target.convertedUrl);
+      revokeItemUrls(target);
       const next = prev.filter((i) => i.id !== id);
       if (selectedId === id) {
         setSelectedId(next[0]?.id || null);
@@ -295,10 +276,7 @@ export default function CartGalaxyTab() {
   };
 
   const clearQueue = () => {
-    queue.forEach((item) => {
-      if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
-      if (item.convertedUrl) URL.revokeObjectURL(item.convertedUrl);
-    });
+    queue.forEach(revokeItemUrls);
     setQueue([]);
     setSelectedId(null);
   };

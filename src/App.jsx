@@ -2,10 +2,32 @@ import { useState, useEffect } from "react";
 import { FileImage, Store, Sun, Moon } from "lucide-react";
 import ImageConverter from "./imageConverter";
 import CartGalaxyTab from "./CartGalaxyTab";
-import "./App.css";
+
+const BASE_PATH = (import.meta.env.BASE_URL || "/").replace(/\/+$/, "");
+
+const TAB_ROUTES = {
+  optimizer: {
+    path: `${BASE_PATH}/`,
+    title: "NRF-Compressor — Free Client-Side Image Compressor, Converter & Social Resizer",
+  },
+  cartgalaxy: {
+    path: `${BASE_PATH}/cartgalaxy`,
+    title: "CartGalaxy Store — NRF-Compressor",
+  },
+};
+
+function getTabFromPath(pathname) {
+  const relative = BASE_PATH && pathname.startsWith(BASE_PATH)
+    ? pathname.slice(BASE_PATH.length)
+    : pathname;
+  const normalized = relative.replace(/\/+$/, "").toLowerCase();
+  return normalized === "/cartgalaxy" ? "cartgalaxy" : "optimizer";
+}
 
 function App() {
-  const [activeTab, setActiveTab] = useState("optimizer");
+  const [activeTab, setActiveTab] = useState(() =>
+    getTabFromPath(window.location.pathname)
+  );
   const [theme, setTheme] = useState(() => {
     try {
       return localStorage.getItem("optimizer-theme") || "dark";
@@ -28,6 +50,26 @@ function App() {
     }
   }, [theme]);
 
+  useEffect(() => {
+    const handlePopState = () => {
+      setActiveTab(getTabFromPath(window.location.pathname));
+    };
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
+
+  useEffect(() => {
+    document.title = TAB_ROUTES[activeTab].title;
+  }, [activeTab]);
+
+  const handleTabChange = (tab) => {
+    setActiveTab(tab);
+    const targetPath = TAB_ROUTES[tab].path;
+    if (window.location.pathname !== targetPath) {
+      window.history.pushState({ tab }, "", targetPath);
+    }
+  };
+
   const toggleTheme = () => {
     setTheme((prev) => (prev === "dark" ? "light" : "dark"));
   };
@@ -39,8 +81,12 @@ function App() {
         <header className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 border-b border-slate-800 pb-5 sm:pb-6">
           <div className="min-w-0">
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white flex items-center gap-2.5">
-              <FileImage className="w-7 h-7 sm:w-8 sm:h-8 text-cyan-400 flex-shrink-0" />
-              <span className="truncate">Browser Image Optimizer</span>
+              <img
+                src="/favicon.svg"
+                alt="NRF-Compressor logo"
+                className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg flex-shrink-0 shadow-sm"
+              />
+              <span className="truncate">NRF-Compressor</span>
             </h1>
             <p className="text-xs sm:text-sm text-slate-400 mt-1">
               Zero backend round-trips. Local multi-format canvas compression,
@@ -55,7 +101,7 @@ function App() {
             >
               <button
                 type="button"
-                onClick={() => setActiveTab("optimizer")}
+                onClick={() => handleTabChange("optimizer")}
                 className={`flex-1 sm:flex-initial justify-center px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-medium transition flex items-center gap-2 whitespace-nowrap ${
                   activeTab === "optimizer"
                     ? "bg-cyan-500 text-slate-950 shadow-sm"
@@ -67,7 +113,7 @@ function App() {
               </button>
               <button
                 type="button"
-                onClick={() => setActiveTab("cartgalaxy")}
+                onClick={() => handleTabChange("cartgalaxy")}
                 className={`flex-1 sm:flex-initial justify-center px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-medium transition flex items-center gap-2 whitespace-nowrap ${
                   activeTab === "cartgalaxy"
                     ? "bg-violet-500 text-slate-950 shadow-sm"

@@ -23,6 +23,9 @@ import {
   SIZE_LIMIT_PRESETS,
   convertAndOptimizeImage,
   formatBytes,
+  isValidImageFile,
+  resolveMaxFileSizeBytes,
+  revokeItemUrls,
 } from "./imageProcessor";
 import CustomSelect from "./CustomSelect";
 
@@ -136,10 +139,7 @@ export default function ImageConverter() {
   // Revoke object URLs only on unmount to avoid revoking active previews during state updates
   useEffect(() => {
     return () => {
-      queueRef.current.forEach((item) => {
-        if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
-        if (item.convertedUrl) URL.revokeObjectURL(item.convertedUrl);
-      });
+      queueRef.current.forEach(revokeItemUrls);
     };
   }, []);
 
@@ -157,25 +157,10 @@ export default function ImageConverter() {
     setZoom(1);
   };
 
-  const getMaxFileSizeBytes = () => {
-    if (sizeLimitPreset === "none") return null;
-    if (sizeLimitPreset === "custom") {
-      const mb = parseFloat(customLimitMb);
-      return Number.isFinite(mb) && mb > 0 ? Math.floor(mb * 1024 * 1024) : null;
-    }
-    const preset = SIZE_LIMIT_PRESETS.find((p) => p.value === sizeLimitPreset);
-    return preset?.bytes || null;
-  };
-
-  const activeLimitBytes = getMaxFileSizeBytes();
+  const activeLimitBytes = resolveMaxFileSizeBytes(sizeLimitPreset, customLimitMb);
 
   const addFilesToQueue = useCallback((files) => {
-    const validFiles = Array.from(files).filter(
-      (file) =>
-        file.type.startsWith("image/") ||
-        file.name.toLowerCase().endsWith(".heic") ||
-        file.name.toLowerCase().endsWith(".heif"),
-    );
+    const validFiles = Array.from(files).filter(isValidImageFile);
 
     const newQueueItems = validFiles.map((file) => ({
       id: `${file.name}-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`,
@@ -224,7 +209,7 @@ export default function ImageConverter() {
     );
 
     try {
-      const limitBytes = getMaxFileSizeBytes();
+      const limitBytes = activeLimitBytes;
       const result = await convertAndOptimizeImage(targetItem.file, {
         outputMime: globalFormat,
         quality: parseFloat(quality),
@@ -339,8 +324,7 @@ export default function ImageConverter() {
   const removeItem = (id) => {
     setQueue((prev) => {
       const item = prev.find((i) => i.id === id);
-      if (item?.previewUrl) URL.revokeObjectURL(item.previewUrl);
-      if (item?.convertedUrl) URL.revokeObjectURL(item.convertedUrl);
+      revokeItemUrls(item);
       const next = prev.filter((i) => i.id !== id);
       if (selectedId === id) {
         setSelectedId(next[0]?.id || null);
@@ -350,10 +334,7 @@ export default function ImageConverter() {
   };
 
   const clearQueue = () => {
-    queue.forEach((item) => {
-      if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
-      if (item.convertedUrl) URL.revokeObjectURL(item.convertedUrl);
-    });
+    queue.forEach(revokeItemUrls);
     setQueue([]);
     setSelectedId(null);
   };
