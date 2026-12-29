@@ -8,11 +8,11 @@ const BASE_PATH = (import.meta.env.BASE_URL || "/").replace(/\/+$/, "");
 const TAB_ROUTES = {
   optimizer: {
     path: `${BASE_PATH}/`,
-    title: "NRF-Compressor — Free Client-Side Image Compressor, Converter & Social Resizer",
+    title: "NRF-Optimizer — Free Client-Side Image Compressor, Converter & Social Resizer",
   },
   cartgalaxy: {
     path: `${BASE_PATH}/cartgalaxy`,
-    title: "CartGalaxy Store — NRF-Compressor",
+    title: "CartGalaxy Store — NRF-Optimizer",
   },
 };
 
@@ -83,10 +83,10 @@ function App() {
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white flex items-center gap-2.5">
               <img
                 src="/favicon.svg"
-                alt="NRF-Compressor logo"
+                alt="NRF-Optimizer logo"
                 className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg flex-shrink-0 shadow-sm"
               />
-              <span className="truncate">NRF-Compressor</span>
+              <span className="truncate">NRF-Optimizer</span>
             </h1>
             <p className="text-xs sm:text-sm text-slate-400 mt-1">
               Zero backend round-trips. Local multi-format canvas compression,
